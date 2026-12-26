@@ -258,8 +258,16 @@ fn count_observing_agents(
                     0.0
                 } else {
                     let dist = (b_diff.powi(2) + d_diff.powi(2)).sqrt();
-                    let max_range = feature.persistence().max(1.0);
-                    (1.0 - (dist / max_range).min(1.0)).max(0.0)
+                    // Distance relative to the feature's own length, so that
+                    // the unit of the coordinates does not change the score.
+                    let max_range = feature.persistence();
+                    if dist == 0.0 {
+                        1.0
+                    } else if max_range > 0.0 {
+                        (1.0 - dist / max_range).max(0.0)
+                    } else {
+                        0.0
+                    }
                 }
             })
             .fold(0.0_f64, f64::max);
@@ -382,7 +390,7 @@ mod tests {
     #[test]
     fn test_confidence_map_levels() {
         let dm = DistanceMatrix::compute(&[vec![0.0], vec![1.0]], Metric::Euclidean).unwrap();
-        let pd = PersistenceDiagram::compute(&dm);
+        let pd = PersistenceDiagram::compute(&dm).unwrap();
         let map = ConfidenceMap::build(&pd, &[pd.clone(), pd.clone()]);
         let confirmed = map.confirmed();
         let provisional = map.provisional();
@@ -393,10 +401,10 @@ mod tests {
     #[test]
     fn test_average_score() {
         let dm = DistanceMatrix::compute(&[vec![0.0], vec![1.0]], Metric::Euclidean).unwrap();
-        let pd = PersistenceDiagram::compute(&dm);
-        let map = ConfidenceMap::build(&pd, &[pd.clone()]);
+        let pd = PersistenceDiagram::compute(&dm).unwrap();
+        let map = ConfidenceMap::build(&pd, std::slice::from_ref(&pd));
         let avg = map.average_score();
-        assert!(avg >= 0.0 && avg <= 1.0);
+        assert!((0.0..=1.0).contains(&avg));
     }
 
     #[test]

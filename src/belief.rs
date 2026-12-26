@@ -13,9 +13,10 @@ pub struct WeightedPoint {
 }
 
 impl WeightedPoint {
-    /// Create a new weighted point.
+    /// A point with a weight. The weight is checked when the point enters a
+    /// [`BeliefState`].
     pub fn new(coords: Vec<f64>, weight: f64) -> Self {
-        Self { coords, weight: if weight <= 0.0 { 1.0 } else { weight } }
+        Self { coords, weight }
     }
 
     /// Create a point with unit weight.
@@ -52,6 +53,8 @@ pub enum BeliefError {
     EmptyState,
     #[error("weight must be positive, got {0}")]
     NonPositiveWeight(f64),
+    #[error("a coordinate, weight or result is not a finite number")]
+    NotFinite,
 }
 
 impl BeliefState {
@@ -66,21 +69,19 @@ impl BeliefState {
         }
         let dim = points[0].dim();
         for p in points.iter() {
-            if p.dim() != dim {
-                return Err(BeliefError::DimensionMismatch {
-                    expected: dim,
-                    actual: p.dim(),
-                });
-            }
-            if p.weight <= 0.0 {
-                return Err(BeliefError::NonPositiveWeight(p.weight));
-            }
+            check(p, dim)?;
         }
+
         Ok(Self {
             points,
             dimension: dim,
             agent_id: None,
         })
+    }
+
+    /// Check every point. The fields are public, so this is not a given.
+    pub fn validate(&self) -> Result<(), BeliefError> {
+        self.points.iter().try_for_each(|p| check(p, self.dimension))
     }
 
     /// Create a belief state with an agent ID.
@@ -123,15 +124,18 @@ impl BeliefState {
             return Err(BeliefError::EmptyState);
         }
         let dim = self.dimension;
-        let total_weight: f64 = self.points.iter().map(|p| p.weight).sum();
+        self.validate()?;
+        // Weights relative to the largest, so that their sum cannot overflow.
+        let largest = self.points.iter().fold(0.0_f64, |m, p| m.max(p.weight));
+        let total: f64 = self.points.iter().map(|p| p.weight / largest).sum();
         let mut centroid = vec![0.0; dim];
         for p in &self.points {
-            for (i, &c) in p.coords.iter().enumerate() {
-                centroid[i] += c * p.weight;
+            for (sum, &c) in centroid.iter_mut().zip(&p.coords) {
+                *sum += c * (p.weight / largest / total);
             }
         }
-        for c in centroid.iter_mut() {
-            *c /= total_weight;
+        if !centroid.iter().all(|c| c.is_finite()) {
+            return Err(BeliefError::NotFinite);
         }
         Ok(centroid)
     }
@@ -139,7 +143,8 @@ impl BeliefState {
     /// Compute the weighted spread (root-mean-square distance from centroid).
     pub fn spread(&self) -> Result<f64, BeliefError> {
         let centroid = self.centroid()?;
-        let total_weight: f64 = self.points.iter().map(|p| p.weight).sum();
+        let largest = self.points.iter().fold(0.0_f64, |m, p| m.max(p.weight));
+        let total: f64 = self.points.iter().map(|p| p.weight / largest).sum();
         let mut sum_sq = 0.0;
         for p in &self.points {
             let dist_sq: f64 = p
@@ -148,9 +153,12 @@ impl BeliefState {
                 .zip(centroid.iter())
                 .map(|(a, b)| (a - b).powi(2))
                 .sum();
-            sum_sq += p.weight * dist_sq;
+            sum_sq += p.weight / largest / total * dist_sq;
         }
-        Ok((sum_sq / total_weight).sqrt())
+        if !sum_sq.is_finite() {
+            return Err(BeliefError::NotFinite);
+        }
+        Ok(sum_sq.sqrt())
     }
 
     /// Compute the union of two belief states. Points from both are combined.
@@ -187,15 +195,8 @@ impl BeliefState {
 
     /// Add a point to the belief state.
     pub fn add_point(&mut self, point: WeightedPoint) -> Result<(), BeliefError> {
-        if self.dimension != 0 && point.dim() != self.dimension {
-            return Err(BeliefError::DimensionMismatch {
-                expected: self.dimension,
-                actual: point.dim(),
-            });
-        }
-        if point.weight <= 0.0 {
-            return Err(BeliefError::NonPositiveWeight(point.weight));
-        }
+        let empty_unsized = self.points.is_empty() && self.dimension == 0;
+        check(&point, if empty_unsized { point.dim() } else { self.dimension })?;
         if self.dimension == 0 {
             self.dimension = point.dim();
         }
@@ -228,6 +229,22 @@ impl fmt::Display for WeightedPoint {
         }
         write!(f, "])")
     }
+}
+
+fn check(p: &WeightedPoint, dimension: usize) -> Result<(), BeliefError> {
+    if p.dim() != dimension {
+        return Err(BeliefError::DimensionMismatch {
+            expected: dimension,
+            actual: p.dim(),
+        });
+    }
+    if p.weight <= 0.0 {
+        return Err(BeliefError::NonPositiveWeight(p.weight));
+    }
+    if !p.weight.is_finite() || !p.coords.iter().all(|c| c.is_finite()) {
+        return Err(BeliefError::NotFinite);
+    }
+    Ok(())
 }
 
 #[cfg(test)]

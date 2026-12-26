@@ -180,11 +180,7 @@ fn main() {
         "Keeping {}/{} features ({}% pass rate)",
         confirmed_count,
         total,
-        if total > 0 {
-            confirmed_count * 100 / total
-        } else {
-            0
-        }
+        (confirmed_count * 100).checked_div(total).unwrap_or(0)
     );
 
     // Compare with a merge using Cosine metric (for embedding-space scenarios)

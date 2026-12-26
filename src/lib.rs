@@ -57,5 +57,5 @@ pub use belief::{BeliefState, WeightedPoint};
 pub use confidence::{ConfidenceMap, ConfidenceLevel, FeatureConfidence};
 pub use distance::{DistanceMatrix, Metric};
 pub use merge::{TopologicalMerger, MergeResult, MergeParams};
-pub use persistence::{PersistenceDiagram, PersistenceFeature, Barcode};
+pub use persistence::{Barcode, DiagramError, PersistenceDiagram, PersistenceFeature};
 pub use rips::VietorisRipsComplex;

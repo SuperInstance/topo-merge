@@ -117,7 +117,7 @@ fn main() {
     println!("Step 6: Vietoris-Rips filtration\n");
     let coords: Vec<Vec<f64>> = sensor_a.points.iter().map(|p| p.coords.clone()).collect();
     let dm = DistanceMatrix::compute(&coords, Metric::Euclidean).unwrap();
-    let filtration = VietorisRipsComplex::filtration(&dm);
+    let filtration = VietorisRipsComplex::filtration(&dm).unwrap();
 
     for rips in &filtration {
         println!(
@@ -170,9 +170,9 @@ fn main() {
     println!("Step 9: Comparing topologies with bottleneck distance\n");
     let dm1 = DistanceMatrix::compute(&[vec![0.0], vec![1.0]], Metric::Euclidean).unwrap();
     let dm2 = DistanceMatrix::compute(&[vec![0.0], vec![2.0]], Metric::Euclidean).unwrap();
-    let pd1 = PersistenceDiagram::compute(&dm1);
-    let pd2 = PersistenceDiagram::compute(&dm2);
-    println!("  Bottleneck distance: {:.4}", pd1.bottleneck_distance(&pd2));
+    let pd1 = PersistenceDiagram::compute(&dm1).unwrap();
+    let pd2 = PersistenceDiagram::compute(&dm2).unwrap();
+    println!("  Bottleneck distance: {:.4}", pd1.bottleneck_distance(&pd2).unwrap());
     println!("  (Non-zero: different topological signatures)\n");
 
     println!("=== Tutorial complete! ===");

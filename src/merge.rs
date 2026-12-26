@@ -1,9 +1,9 @@
 //! Topological merger: combine N belief states using persistent homology.
 
 use crate::belief::BeliefState;
-use crate::confidence::ConfidenceMap;
+use crate::confidence::{ConfidenceLevel, ConfidenceMap};
 use crate::distance::{DistanceMatrix, Metric};
-use crate::persistence::PersistenceDiagram;
+use crate::persistence::{PersistenceDiagram, MAX_POINTS};
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
@@ -27,7 +27,7 @@ pub struct MergeResult {
 pub struct MergeParams {
     /// Distance metric to use.
     pub metric: Metric,
-    /// Minimum number of agents that must observe a feature for it to be "confirmed".
+    /// A feature seen by fewer agents than this is never `Confirmed`.
     pub consensus_threshold: usize,
 }
 
@@ -75,6 +75,17 @@ impl TopologicalMerger {
 
         // Validate dimension consistency
         let dim = beliefs[0].dimension;
+        for b in beliefs {
+            b.validate()
+                .map_err(|e| MergeError::BeliefError(e.to_string()))?;
+        }
+        let points = beliefs.iter().map(BeliefState::len).sum();
+        if points > MAX_POINTS {
+            return Err(MergeError::TooManyPoints {
+                points,
+                limit: MAX_POINTS,
+            });
+        }
         for (i, b) in beliefs.iter().enumerate() {
             if b.dimension != dim {
                 return Err(MergeError::DimensionMismatch {
@@ -101,7 +112,10 @@ impl TopologicalMerger {
             .map_err(|e| MergeError::DistanceError(e.to_string()))?;
 
         // Step 3: Compute merged persistence diagram
-        let merged_diagram = PersistenceDiagram::compute(&dm);
+        let diagram = |dm: &DistanceMatrix| {
+            PersistenceDiagram::compute(dm).map_err(|e| MergeError::DistanceError(e.to_string()))
+        };
+        let merged_diagram = diagram(&dm)?;
 
         // Step 4: Compute individual diagrams
         let individual_diagrams: Vec<PersistenceDiagram> = beliefs
@@ -109,13 +123,20 @@ impl TopologicalMerger {
             .filter(|b| !b.is_empty())
             .map(|b| {
                 let agent_coords: Vec<Vec<f64>> = b.points.iter().map(|p| p.coords.clone()).collect();
-                let agent_dm = DistanceMatrix::compute(&agent_coords, self.params.metric).unwrap();
-                PersistenceDiagram::compute(&agent_dm)
+                let agent_dm = DistanceMatrix::compute(&agent_coords, self.params.metric)
+                    .map_err(|e| MergeError::DistanceError(e.to_string()))?;
+                diagram(&agent_dm)
             })
-            .collect();
+            .collect::<Result<_, MergeError>>()?;
 
-        // Step 5: Build confidence map
-        let confidence = ConfidenceMap::build(&merged_diagram, &individual_diagrams);
+        let mut confidence = ConfidenceMap::build(&merged_diagram, &individual_diagrams);
+        for s in &mut confidence.scores {
+            if s.level == ConfidenceLevel::Confirmed
+                && s.agent_count < self.params.consensus_threshold
+            {
+                s.level = ConfidenceLevel::Provisional;
+            }
+        }
 
         Ok(MergeResult {
             merged_belief: union_belief,
@@ -132,6 +153,11 @@ impl TopologicalMerger {
         if beliefs.is_empty() {
             return Err(MergeError::NoAgents);
         }
+        for b in beliefs {
+            b.validate()
+                .map_err(|e| MergeError::BeliefError(e.to_string()))?;
+        }
+
         let mut union_belief = beliefs[0].clone();
         for b in &beliefs[1..] {
             union_belief = union_belief.union(b).map_err(|e| MergeError::BeliefError(e.to_string()))?;
@@ -159,6 +185,8 @@ pub enum MergeError {
     },
     #[error("union of belief states is empty")]
     EmptyUnion,
+    #[error("{points} points exceed the limit of {limit}")]
+    TooManyPoints { points: usize, limit: usize },
     #[error("belief error: {0}")]
     BeliefError(String),
     #[error("distance error: {0}")]
@@ -208,7 +236,7 @@ mod tests {
         let merger = TopologicalMerger::new();
         let result = merger.merge(&[a, b, c]).unwrap();
         assert_eq!(result.merged_belief.len(), 5);
-        assert!(result.merged_diagram.features.len() > 0);
+        assert!(!result.merged_diagram.features.is_empty());
     }
 
     #[test]
