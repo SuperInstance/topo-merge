@@ -6,9 +6,7 @@
 //!
 //! Run with: cargo run --example advanced
 
-use topo_merge::{
-    BeliefState, MergeParams, Metric, TopologicalMerger, WeightedPoint,
-};
+use topo_merge::{BeliefState, MergeParams, Metric, TopologicalMerger, WeightedPoint};
 
 fn main() {
     println!("=== Advanced: Multi-Sensor Fusion ===\n");
@@ -53,10 +51,7 @@ fn main() {
         .take(5)
         .enumerate()
         .flat_map(|(i, p)| {
-            let mut pts = vec![WeightedPoint::new(
-                vec![p[0] + 0.5, p[1] + 0.3, p[2]],
-                2.0,
-            )];
+            let mut pts = vec![WeightedPoint::new(vec![p[0] + 0.5, p[1] + 0.3, p[2]], 2.0)];
             // Add outliers for some observations
             if i % 2 == 0 {
                 pts.push(WeightedPoint::new(
@@ -71,9 +66,15 @@ fn main() {
         .unwrap()
         .with_agent_id("camera");
 
-    println!("Sensor A (LIDAR):  {} points, weights ~10.0", sensor_a.len());
+    println!(
+        "Sensor A (LIDAR):  {} points, weights ~10.0",
+        sensor_a.len()
+    );
     println!("Sensor B (RADAR):  {} points, weights ~5.0", sensor_b.len());
-    println!("Sensor C (Camera): {} points, weights ~1-2.0", sensor_c.len());
+    println!(
+        "Sensor C (Camera): {} points, weights ~1-2.0",
+        sensor_c.len()
+    );
     println!();
 
     // Merge with Euclidean metric
@@ -180,11 +181,7 @@ fn main() {
         "Keeping {}/{} features ({}% pass rate)",
         confirmed_count,
         total,
-        if total > 0 {
-            confirmed_count * 100 / total
-        } else {
-            0
-        }
+        (confirmed_count * 100).checked_div(total).unwrap_or(0)
     );
 
     // Compare with a merge using Cosine metric (for embedding-space scenarios)
@@ -194,9 +191,7 @@ fn main() {
         consensus_threshold: 2,
     };
     let cos_merger = TopologicalMerger::with_params(cos_params);
-    let cos_result = cos_merger
-        .merge(&[sensor_a, sensor_b, sensor_c])
-        .unwrap();
+    let cos_result = cos_merger.merge(&[sensor_a, sensor_b, sensor_c]).unwrap();
 
     println!(
         "Euclidean: {} features, avg confidence {:.3}",

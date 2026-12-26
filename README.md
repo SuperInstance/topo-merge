@@ -10,11 +10,13 @@ When multiple autonomous agents observe the same system — sensors tracking a t
 
 Most multi-agent fusion averages coordinates. That works when agents agree on a reference frame, but breaks under rotation, scaling, or partial observation.
 
-`topo-merge` ignores *where* points are and asks *what shape they form*. It builds a [Vietoris-Rips complex](https://en.wikipedia.org/wiki/Vietoris%E2%80%93Rips_complex) — a simplicial complex that grows as you increase a distance threshold ε. As ε rises, isolated points merge into edges, edges into triangles, and the "persistence" of each feature (how long it survives before merging with something bigger) measures its significance.
+`topo-merge` pools every agent's points and builds the [Vietoris-Rips](https://en.wikipedia.org/wiki/Vietoris%E2%80%93Rips_complex) filtration over them. As the threshold ε rises, points join into components, and loops appear and are later filled in by triangles. The lifetime of each feature is its persistence.
 
-Features seen by many agents with high persistence get a **Confirmed** confidence level. Features that only one agent sees or that die quickly get **Rejected**. This gives you a principled, noise-robust merge — no voting hacks, no ad-hoc thresholds.
+Each feature of the pooled diagram is then compared with each agent's own diagram, by birth and death only. So the score asks "does this agent see a feature of this size?", not "does it see it in the same place". It is a heuristic with fixed weights and thresholds, not a test of significance.
 
-```
+The merge takes at most 256 points in total.
+
+```text
                     ε = 0           ε = 0.5          ε = 1.0
                     · · ·           ·-· ·            ·-·-·
   Agent A:          · ·             ·-·              ·-·
@@ -26,7 +28,7 @@ Features seen by many agents with high persistence get a **Confirmed** confidenc
 
 ## Architecture
 
-```
+```text
 ┌──────────────┐     ┌──────────────┐     ┌──────────────┐
 │  Agent A     │     │  Agent B     │     │  Agent C     │
 │  BeliefState │     │  BeliefState │     │  BeliefState │
@@ -67,7 +69,7 @@ Features seen by many agents with high persistence get a **Confirmed** confidenc
 
 ```toml
 [dependencies]
-topo-merge = "0.1"
+topo-merge = "0.2"
 ```
 
 ```rust
@@ -119,7 +121,7 @@ let belief = BeliefState::new(vec![
 ]).unwrap().with_agent_id("lidar");
 ```
 
-Weights propagate through the merge: `total_weight()` and `centroid()` are weighted, so trusted observations pull the consensus toward them.
+`centroid()`, `spread()` and `total_weight()` use the weights. The persistence diagrams and confidence scores do not.
 
 ### Choosing a Metric
 
@@ -130,7 +132,7 @@ use topo_merge::{TopologicalMerger, MergeParams, distance::Metric};
 
 let params = MergeParams {
     metric: Metric::Cosine,
-    consensus_threshold: 2,
+    consensus_threshold: 2, // seen by fewer agents: never Confirmed
 };
 let merger = TopologicalMerger::with_params(params);
 ```
@@ -165,9 +167,9 @@ The combined score maps to a level:
 
 | Level | Score Range | Action |
 |-------|-------------|--------|
-| **Confirmed** | ≥ 0.6 | Trust this feature — it's real |
+| **Confirmed** | ≥ 0.6 | Score ≥ 0.6 and seen by at least `consensus_threshold` agents |
 | **Provisional** | 0.3–0.6 | Worth considering — weak evidence |
-| **Rejected** | < 0.3 | Likely noise — ignore |
+| **Rejected** | < 0.3 | Weak support |
 
 ### The Vietoris-Rips Complex
 
@@ -181,7 +183,7 @@ let coords = &[vec![0.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]];
 let dm = DistanceMatrix::compute(coords, Metric::Euclidean).unwrap();
 
 // Full filtration: one complex per unique distance
-let filtration = VietorisRipsComplex::filtration(&dm);
+let filtration = VietorisRipsComplex::filtration(&dm).unwrap(); // up to 40 points
 for rips in &filtration {
     println!("ε={:.2}: {} vertices, {} edges, {} triangles, {} components",
         rips.epsilon, rips.vertices.len(), rips.edges.len(),
@@ -189,17 +191,20 @@ for rips in &filtration {
 }
 
 // Or build at a specific radius
-let rips = VietorisRipsComplex::build(&dm, 1.0);
+let rips = VietorisRipsComplex::build(&dm, 1.0).unwrap(); // up to 256 points
 println!("Euler characteristic: {}", rips.euler_characteristic());
 ```
 
 ### Comparing Topologies: Bottleneck Distance
 
-The bottleneck distance between two persistence diagrams measures how different their topological signatures are. Identical observations → distance 0.
+The bottleneck distance between two persistence diagrams measures how different their topological signatures are. It is computed exactly, in the max norm. Identical diagrams → distance 0.
 
 ```rust
-let dist = diagram_a.bottleneck_distance(&diagram_b);
+# use topo_merge::persistence::PersistenceDiagram;
+# let (diagram_a, diagram_b) = (PersistenceDiagram::empty(), PersistenceDiagram::empty());
+let dist = diagram_a.bottleneck_distance(&diagram_b)?;
 println!("Topological distance: {:.4}", dist);
+# Ok::<(), topo_merge::DiagramError>(())
 ```
 
 ## API Reference
@@ -224,7 +229,7 @@ println!("Topological distance: {:.4}", dist);
 
 ### Key Methods
 
-```rust
+```text
 // BeliefState
 BeliefState::from_coords(&[...])          // Quick construction
 BeliefState::new(points)?.with_agent_id()  // Full construction
@@ -242,7 +247,7 @@ diagram.features_by_dim(0)                 // H₀ features
 diagram.h0_count()                         // Number of components
 diagram.h1_count()                         // Number of loops
 diagram.most_persistent()                  // Highest persistence feature
-diagram.bottleneck_distance(&other)        // Compare topologies
+diagram.bottleneck_distance(&other)?       // Compare topologies
 
 // ConfidenceMap
 map.confirmed()                            // Features with score ≥ 0.6
@@ -271,8 +276,13 @@ In a multi-agent system, `topo-merge` answers the question: *"Do these agents se
 All major types implement `Serialize` and `Deserialize`. Persistence features with infinite death serialize as `null` in JSON.
 
 ```rust
+# use topo_merge::{BeliefState, MergeResult, TopologicalMerger};
+# let a = BeliefState::from_coords(&[vec![0.0], vec![1.0]]).unwrap();
+# let result = TopologicalMerger::new().merge(&[a]).unwrap();
 let json = serde_json::to_string(&result)?;
 let restored: MergeResult = serde_json::from_str(&json)?;
+# assert_eq!(restored.agent_count, 1);
+# Ok::<(), serde_json::Error>(())
 ```
 
 ## License
