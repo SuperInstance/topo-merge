@@ -99,7 +99,9 @@ impl TopologicalMerger {
         // Step 1: Compute union
         let mut union_belief = beliefs[0].clone();
         for b in &beliefs[1..] {
-            union_belief = union_belief.union(b).map_err(|e| MergeError::BeliefError(e.to_string()))?;
+            union_belief = union_belief
+                .union(b)
+                .map_err(|e| MergeError::BeliefError(e.to_string()))?;
         }
 
         if union_belief.is_empty() {
@@ -107,7 +109,11 @@ impl TopologicalMerger {
         }
 
         // Step 2: Build distance matrix on union
-        let coords: Vec<Vec<f64>> = union_belief.points.iter().map(|p| p.coords.clone()).collect();
+        let coords: Vec<Vec<f64>> = union_belief
+            .points
+            .iter()
+            .map(|p| p.coords.clone())
+            .collect();
         let dm = DistanceMatrix::compute(&coords, self.params.metric)
             .map_err(|e| MergeError::DistanceError(e.to_string()))?;
 
@@ -122,7 +128,8 @@ impl TopologicalMerger {
             .iter()
             .filter(|b| !b.is_empty())
             .map(|b| {
-                let agent_coords: Vec<Vec<f64>> = b.points.iter().map(|p| p.coords.clone()).collect();
+                let agent_coords: Vec<Vec<f64>> =
+                    b.points.iter().map(|p| p.coords.clone()).collect();
                 let agent_dm = DistanceMatrix::compute(&agent_coords, self.params.metric)
                     .map_err(|e| MergeError::DistanceError(e.to_string()))?;
                 diagram(&agent_dm)
@@ -160,7 +167,9 @@ impl TopologicalMerger {
 
         let mut union_belief = beliefs[0].clone();
         for b in &beliefs[1..] {
-            union_belief = union_belief.union(b).map_err(|e| MergeError::BeliefError(e.to_string()))?;
+            union_belief = union_belief
+                .union(b)
+                .map_err(|e| MergeError::BeliefError(e.to_string()))?;
         }
         Ok(union_belief)
     }
@@ -199,11 +208,19 @@ impl fmt::Display for MergeResult {
         writeln!(f, "  agents: {}", self.agent_count)?;
         writeln!(f, "  points: {}", self.merged_belief.len())?;
         writeln!(f, "  diagram: {}", self.merged_diagram)?;
-        writeln!(f, "  confidence avg: {:.3}", self.confidence.average_score())?;
+        writeln!(
+            f,
+            "  confidence avg: {:.3}",
+            self.confidence.average_score()
+        )?;
         let confirmed = self.confidence.confirmed().len();
         let provisional = self.confidence.provisional().len();
         let rejected = self.confidence.rejected().len();
-        writeln!(f, "  features: {} confirmed, {} provisional, {} rejected", confirmed, provisional, rejected)
+        writeln!(
+            f,
+            "  features: {} confirmed, {} provisional, {} rejected",
+            confirmed, provisional, rejected
+        )
     }
 }
 
@@ -311,7 +328,11 @@ mod tests {
         let result = merger.merge(&[a, b]).unwrap();
         // High confidence since agents agree
         let avg = result.confidence.average_score();
-        assert!(avg > 0.1, "identical agents should have reasonable confidence, got {}", avg);
+        assert!(
+            avg > 0.1,
+            "identical agents should have reasonable confidence, got {}",
+            avg
+        );
     }
 
     #[test]
@@ -348,11 +369,9 @@ mod tests {
         ])
         .unwrap()
         .with_agent_id("heavy");
-        let b = BeliefState::new(vec![
-            WeightedPoint::new(vec![0.0], 0.5),
-        ])
-        .unwrap()
-        .with_agent_id("light");
+        let b = BeliefState::new(vec![WeightedPoint::new(vec![0.0], 0.5)])
+            .unwrap()
+            .with_agent_id("light");
         let merger = TopologicalMerger::new();
         let result = merger.merge(&[a, b]).unwrap();
         assert_eq!(result.merged_belief.len(), 3);

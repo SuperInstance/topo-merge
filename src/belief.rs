@@ -21,7 +21,10 @@ impl WeightedPoint {
 
     /// Create a point with unit weight.
     pub fn unit(coords: Vec<f64>) -> Self {
-        Self { coords, weight: 1.0 }
+        Self {
+            coords,
+            weight: 1.0,
+        }
     }
 
     /// Dimensionality of the point.
@@ -81,7 +84,9 @@ impl BeliefState {
 
     /// Check every point. The fields are public, so this is not a given.
     pub fn validate(&self) -> Result<(), BeliefError> {
-        self.points.iter().try_for_each(|p| check(p, self.dimension))
+        self.points
+            .iter()
+            .try_for_each(|p| check(p, self.dimension))
     }
 
     /// Create a belief state with an agent ID.
@@ -196,7 +201,14 @@ impl BeliefState {
     /// Add a point to the belief state.
     pub fn add_point(&mut self, point: WeightedPoint) -> Result<(), BeliefError> {
         let empty_unsized = self.points.is_empty() && self.dimension == 0;
-        check(&point, if empty_unsized { point.dim() } else { self.dimension })?;
+        check(
+            &point,
+            if empty_unsized {
+                point.dim()
+            } else {
+                self.dimension
+            },
+        )?;
         if self.dimension == 0 {
             self.dimension = point.dim();
         }
@@ -261,12 +273,8 @@ mod tests {
 
     #[test]
     fn test_from_coords() {
-        let bs = BeliefState::from_coords(&[
-            vec![0.0, 0.0],
-            vec![1.0, 0.0],
-            vec![0.0, 1.0],
-        ])
-        .unwrap();
+        let bs =
+            BeliefState::from_coords(&[vec![0.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]]).unwrap();
         assert_eq!(bs.len(), 3);
         assert_eq!(bs.dimension, 2);
     }
@@ -282,20 +290,22 @@ mod tests {
 
     #[test]
     fn test_non_positive_weight() {
-        let result = BeliefState::new(vec![WeightedPoint { coords: vec![0.0], weight: 0.0 }]);
+        let result = BeliefState::new(vec![WeightedPoint {
+            coords: vec![0.0],
+            weight: 0.0,
+        }]);
         assert!(result.is_err());
-        let result = BeliefState::new(vec![WeightedPoint { coords: vec![0.0], weight: -1.0 }]);
+        let result = BeliefState::new(vec![WeightedPoint {
+            coords: vec![0.0],
+            weight: -1.0,
+        }]);
         assert!(result.is_err());
     }
 
     #[test]
     fn test_centroid_unit_weights() {
-        let bs = BeliefState::from_coords(&[
-            vec![0.0, 0.0],
-            vec![2.0, 0.0],
-            vec![0.0, 2.0],
-        ])
-        .unwrap();
+        let bs =
+            BeliefState::from_coords(&[vec![0.0, 0.0], vec![2.0, 0.0], vec![0.0, 2.0]]).unwrap();
         let c = bs.centroid().unwrap();
         assert!((c[0] - 2.0 / 3.0).abs() < 1e-10);
         assert!((c[1] - 2.0 / 3.0).abs() < 1e-10);
@@ -362,12 +372,9 @@ mod tests {
 
     #[test]
     fn test_serialize_deserialize() {
-        let bs = BeliefState::from_coords(&[
-            vec![1.0, 2.0],
-            vec![3.0, 4.0],
-        ])
-        .unwrap()
-        .with_agent_id("agent-1");
+        let bs = BeliefState::from_coords(&[vec![1.0, 2.0], vec![3.0, 4.0]])
+            .unwrap()
+            .with_agent_id("agent-1");
         let json = serde_json::to_string(&bs).unwrap();
         let bs2: BeliefState = serde_json::from_str(&json).unwrap();
         assert_eq!(bs, bs2);
@@ -386,7 +393,9 @@ mod tests {
 
     #[test]
     fn test_display() {
-        let bs = BeliefState::from_coords(&[vec![0.0]]).unwrap().with_agent_id("a1");
+        let bs = BeliefState::from_coords(&[vec![0.0]])
+            .unwrap()
+            .with_agent_id("a1");
         let s = format!("{}", bs);
         assert!(s.contains("a1"));
     }

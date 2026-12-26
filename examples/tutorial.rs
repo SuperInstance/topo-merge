@@ -3,8 +3,8 @@
 //! Run with: cargo run --example tutorial
 
 use topo_merge::{
-    BeliefState, ConfidenceLevel, DistanceMatrix, MergeParams, Metric,
-    PersistenceDiagram, TopologicalMerger, VietorisRipsComplex, WeightedPoint,
+    BeliefState, ConfidenceLevel, DistanceMatrix, MergeParams, Metric, PersistenceDiagram,
+    TopologicalMerger, VietorisRipsComplex, WeightedPoint,
 };
 
 fn main() {
@@ -13,21 +13,13 @@ fn main() {
     // --- Step 1: Create belief states for three agents ---
     println!("Step 1: Creating belief states for three sensors\n");
 
-    let sensor_a = BeliefState::from_coords(&[
-        vec![0.0, 0.0],
-        vec![1.0, 0.0],
-        vec![0.0, 1.0],
-    ])
-    .unwrap()
-    .with_agent_id("lidar-front");
+    let sensor_a = BeliefState::from_coords(&[vec![0.0, 0.0], vec![1.0, 0.0], vec![0.0, 1.0]])
+        .unwrap()
+        .with_agent_id("lidar-front");
 
-    let sensor_b = BeliefState::from_coords(&[
-        vec![0.1, 0.1],
-        vec![1.1, 0.0],
-        vec![0.0, 1.1],
-    ])
-    .unwrap()
-    .with_agent_id("lidar-rear");
+    let sensor_b = BeliefState::from_coords(&[vec![0.1, 0.1], vec![1.1, 0.0], vec![0.0, 1.1]])
+        .unwrap()
+        .with_agent_id("lidar-rear");
 
     // Agent C is a noisy camera with one outlier
     let sensor_c = BeliefState::new(vec![
@@ -46,7 +38,9 @@ fn main() {
     // --- Step 2: Quick merge (union only, no topology) ---
     println!("Step 2: Quick merge (union only)\n");
     let merger = TopologicalMerger::new();
-    let quick = merger.quick_merge(&[sensor_a.clone(), sensor_b.clone()]).unwrap();
+    let quick = merger
+        .quick_merge(&[sensor_a.clone(), sensor_b.clone()])
+        .unwrap();
     println!("  Quick merged: {} points\n", quick.len());
 
     // --- Step 3: Full topological merge ---
@@ -73,22 +67,10 @@ fn main() {
     println!("Step 5: Confidence scoring\n");
     let confidence = &result.confidence;
 
-    println!(
-        "  Average confidence: {:.3}",
-        confidence.average_score()
-    );
-    println!(
-        "  Confirmed:   {} features",
-        confidence.confirmed().len()
-    );
-    println!(
-        "  Provisional: {} features",
-        confidence.provisional().len()
-    );
-    println!(
-        "  Rejected:    {} features\n",
-        confidence.rejected().len()
-    );
+    println!("  Average confidence: {:.3}", confidence.average_score());
+    println!("  Confirmed:   {} features", confidence.confirmed().len());
+    println!("  Provisional: {} features", confidence.provisional().len());
+    println!("  Rejected:    {} features\n", confidence.rejected().len());
 
     for fc in &confidence.scores {
         let icon = match fc.level {
@@ -141,7 +123,10 @@ fn main() {
     .unwrap()
     .with_agent_id("trusted");
     let centroid = heavy.centroid().unwrap();
-    println!("  Centroid of weighted belief: ({:.3}, {:.3})", centroid[0], centroid[1]);
+    println!(
+        "  Centroid of weighted belief: ({:.3}, {:.3})",
+        centroid[0], centroid[1]
+    );
     println!("  (Pulled toward the high-weight point at origin)\n");
 
     // --- Step 8: Cosine metric for embeddings ---
@@ -172,7 +157,10 @@ fn main() {
     let dm2 = DistanceMatrix::compute(&[vec![0.0], vec![2.0]], Metric::Euclidean).unwrap();
     let pd1 = PersistenceDiagram::compute(&dm1).unwrap();
     let pd2 = PersistenceDiagram::compute(&dm2).unwrap();
-    println!("  Bottleneck distance: {:.4}", pd1.bottleneck_distance(&pd2).unwrap());
+    println!(
+        "  Bottleneck distance: {:.4}",
+        pd1.bottleneck_distance(&pd2).unwrap()
+    );
     println!("  (Non-zero: different topological signatures)\n");
 
     println!("=== Tutorial complete! ===");

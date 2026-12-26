@@ -64,7 +64,11 @@ impl Serialize for FeatureConfidence {
             feature: self.feature.clone(),
             agent_count: self.agent_count,
             total_agents: self.total_agents,
-            persistence: if self.persistence == f64::INFINITY { None } else { Some(self.persistence) },
+            persistence: if self.persistence == f64::INFINITY {
+                None
+            } else {
+                Some(self.persistence)
+            },
             proximity: self.proximity,
             score: self.score,
             level: self.level,
@@ -160,10 +164,7 @@ pub struct ConfidenceMap {
 
 impl ConfidenceMap {
     /// Build a confidence map from merged diagram, individual diagrams, and agent count.
-    pub fn build(
-        merged: &PersistenceDiagram,
-        individual_diagrams: &[PersistenceDiagram],
-    ) -> Self {
+    pub fn build(merged: &PersistenceDiagram, individual_diagrams: &[PersistenceDiagram]) -> Self {
         let total_agents = individual_diagrams.len();
         let max_persistence = merged
             .features
@@ -178,10 +179,7 @@ impl ConfidenceMap {
             .enumerate()
             .map(|(idx, feature)| {
                 // Count how many agents have a similar feature
-                let (agent_count, proximity) = count_observing_agents(
-                    feature,
-                    individual_diagrams,
-                );
+                let (agent_count, proximity) = count_observing_agents(feature, individual_diagrams);
 
                 FeatureConfidence::compute(
                     feature.clone(),
@@ -289,7 +287,12 @@ fn count_observing_agents(
 
 impl fmt::Display for ConfidenceMap {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        writeln!(f, "ConfidenceMap({} features, {} agents):", self.scores.len(), self.total_agents)?;
+        writeln!(
+            f,
+            "ConfidenceMap({} features, {} agents):",
+            self.scores.len(),
+            self.total_agents
+        )?;
         for s in &self.scores {
             writeln!(
                 f,
@@ -395,7 +398,10 @@ mod tests {
         let confirmed = map.confirmed();
         let provisional = map.provisional();
         let rejected = map.rejected();
-        assert_eq!(confirmed.len() + provisional.len() + rejected.len(), map.scores.len());
+        assert_eq!(
+            confirmed.len() + provisional.len() + rejected.len(),
+            map.scores.len()
+        );
     }
 
     #[test]

@@ -65,7 +65,10 @@ fn betti1(p: &[Vec<f64>], eps: f64) -> usize {
             }
         }
     }
-    let d1 = edges.iter().map(|&(i, j)| (1u128 << i) | (1 << j)).collect();
+    let d1 = edges
+        .iter()
+        .map(|&(i, j)| (1u128 << i) | (1 << j))
+        .collect();
     edges.len() - rank(d1) - rank(tri)
 }
 
@@ -152,7 +155,10 @@ fn consensus_threshold_is_read() {
         consensus_threshold: 3,
     });
     let result = merger.merge(&[agent(), agent()]).unwrap();
-    assert!(result.confidence.at_level(ConfidenceLevel::Confirmed).is_empty());
+    assert!(result
+        .confidence
+        .at_level(ConfidenceLevel::Confirmed)
+        .is_empty());
 }
 
 #[test]

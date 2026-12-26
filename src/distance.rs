@@ -73,7 +73,11 @@ impl DistanceMatrix {
 
     /// Construct from an explicit upper-triangle vector of finite,
     /// non-negative distances.
-    pub fn from_upper_triangle(n: usize, data: Vec<f64>, metric: Metric) -> Result<Self, DistanceError> {
+    pub fn from_upper_triangle(
+        n: usize,
+        data: Vec<f64>,
+        metric: Metric,
+    ) -> Result<Self, DistanceError> {
         if n > Self::MAX_POINTS {
             return Err(DistanceError::TooManyPoints(n));
         }
@@ -137,10 +141,7 @@ impl DistanceMatrix {
 
     /// Minimum distance (excluding self-distances).
     pub fn min_distance(&self) -> f64 {
-        self.data
-            .iter()
-            .copied()
-            .fold(f64::INFINITY, f64::min)
+        self.data.iter().copied().fold(f64::INFINITY, f64::min)
     }
 
     /// Number of point pairs.
@@ -212,21 +213,15 @@ mod tests {
     fn test_euclidean_basic() {
         let _coords = [vec![0.0], vec![3.0], vec![3.0, 4.0].clone()];
         // just 1D for first two
-        let dm = DistanceMatrix::compute(
-            &[vec![0.0, 0.0], vec![3.0, 4.0]],
-            Metric::Euclidean,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![0.0, 0.0], vec![3.0, 4.0]], Metric::Euclidean).unwrap();
         assert!((dm.get(0, 1) - 5.0).abs() < 1e-10);
     }
 
     #[test]
     fn test_self_distance_zero() {
-        let dm = DistanceMatrix::compute(
-            &[vec![1.0, 2.0], vec![3.0, 4.0]],
-            Metric::Euclidean,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![1.0, 2.0], vec![3.0, 4.0]], Metric::Euclidean).unwrap();
         assert!((dm.get(0, 0)).abs() < 1e-10);
         assert!((dm.get(1, 1)).abs() < 1e-10);
     }
@@ -257,31 +252,22 @@ mod tests {
 
     #[test]
     fn test_cosine_identical() {
-        let dm = DistanceMatrix::compute(
-            &[vec![1.0, 0.0], vec![2.0, 0.0]],
-            Metric::Cosine,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![1.0, 0.0], vec![2.0, 0.0]], Metric::Cosine).unwrap();
         assert!(dm.get(0, 1).abs() < 1e-10);
     }
 
     #[test]
     fn test_cosine_orthogonal() {
-        let dm = DistanceMatrix::compute(
-            &[vec![1.0, 0.0], vec![0.0, 1.0]],
-            Metric::Cosine,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![1.0, 0.0], vec![0.0, 1.0]], Metric::Cosine).unwrap();
         assert!((dm.get(0, 1) - 1.0).abs() < 1e-10);
     }
 
     #[test]
     fn test_cosine_opposite() {
-        let dm = DistanceMatrix::compute(
-            &[vec![1.0, 0.0], vec![-1.0, 0.0]],
-            Metric::Cosine,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![1.0, 0.0], vec![-1.0, 0.0]], Metric::Cosine).unwrap();
         assert!((dm.get(0, 1) - 2.0).abs() < 1e-10);
     }
 
@@ -301,7 +287,8 @@ mod tests {
 
     #[test]
     fn test_from_upper_triangle() {
-        let dm = DistanceMatrix::from_upper_triangle(3, vec![1.0, 2.0, 3.0], Metric::Euclidean).unwrap();
+        let dm =
+            DistanceMatrix::from_upper_triangle(3, vec![1.0, 2.0, 3.0], Metric::Euclidean).unwrap();
         assert!((dm.get(0, 1) - 1.0).abs() < 1e-10);
         assert!((dm.get(0, 2) - 2.0).abs() < 1e-10);
         assert!((dm.get(1, 2) - 3.0).abs() < 1e-10);
@@ -315,11 +302,8 @@ mod tests {
 
     #[test]
     fn test_sorted_distances() {
-        let dm = DistanceMatrix::compute(
-            &[vec![0.0], vec![3.0], vec![1.0]],
-            Metric::Euclidean,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![0.0], vec![3.0], vec![1.0]], Metric::Euclidean).unwrap();
         let sorted = dm.sorted_distances();
         assert_eq!(sorted.len(), 3);
         assert!(sorted[0] <= sorted[1]);
@@ -328,11 +312,8 @@ mod tests {
 
     #[test]
     fn test_max_min() {
-        let dm = DistanceMatrix::compute(
-            &[vec![0.0], vec![1.0], vec![10.0]],
-            Metric::Euclidean,
-        )
-        .unwrap();
+        let dm = DistanceMatrix::compute(&[vec![0.0], vec![1.0], vec![10.0]], Metric::Euclidean)
+            .unwrap();
         assert!((dm.min_distance() - 1.0).abs() < 1e-10);
         assert!((dm.max_distance() - 10.0).abs() < 1e-10);
     }
@@ -348,11 +329,8 @@ mod tests {
 
     #[test]
     fn test_serialize_deserialize() {
-        let dm = DistanceMatrix::compute(
-            &[vec![0.0, 0.0], vec![1.0, 1.0]],
-            Metric::Euclidean,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![0.0, 0.0], vec![1.0, 1.0]], Metric::Euclidean).unwrap();
         let json = serde_json::to_string(&dm).unwrap();
         let dm2: DistanceMatrix = serde_json::from_str(&json).unwrap();
         assert_eq!(dm, dm2);

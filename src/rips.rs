@@ -112,7 +112,10 @@ impl VietorisRipsComplex {
         epsilons.extend(dm.data.iter().copied());
         epsilons.sort_by(f64::total_cmp);
         epsilons.dedup();
-        epsilons.into_iter().map(|eps| Self::build(dm, eps)).collect()
+        epsilons
+            .into_iter()
+            .map(|eps| Self::build(dm, eps))
+            .collect()
     }
 
     /// Number of simplices total.
@@ -150,8 +153,12 @@ impl VietorisRipsComplex {
             }
             x
         }
-        let index: std::collections::HashMap<usize, usize> =
-            self.vertices.iter().zip(0..).map(|(&v, i)| (v, i)).collect();
+        let index: std::collections::HashMap<usize, usize> = self
+            .vertices
+            .iter()
+            .zip(0..)
+            .map(|(&v, i)| (v, i))
+            .collect();
         let mut parent: Vec<usize> = (0..self.vertices.len()).collect();
         let mut components = index.len();
         for &(a, b) in &self.edges {

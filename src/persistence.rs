@@ -407,7 +407,12 @@ fn perfect_matching(size: usize, allowed: impl Fn(usize, usize) -> bool) -> bool
 
 impl fmt::Display for PersistenceDiagram {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        write!(f, "PersistenceDiagram(H0={}, H1={})", self.h0_count(), self.h1_count())
+        write!(
+            f,
+            "PersistenceDiagram(H0={}, H1={})",
+            self.h0_count(),
+            self.h1_count()
+        )
     }
 }
 
@@ -466,11 +471,8 @@ mod tests {
 
     #[test]
     fn test_three_points_line() {
-        let dm = DistanceMatrix::compute(
-            &[vec![0.0], vec![1.0], vec![2.0]],
-            Metric::Euclidean,
-        )
-        .unwrap();
+        let dm =
+            DistanceMatrix::compute(&[vec![0.0], vec![1.0], vec![2.0]], Metric::Euclidean).unwrap();
         let pd = PersistenceDiagram::compute(&dm).unwrap();
         let h0 = pd.features_by_dim(0);
         assert_eq!(h0.len(), 3);
@@ -531,11 +533,8 @@ mod tests {
 
     #[test]
     fn test_most_persistent() {
-        let dm = DistanceMatrix::compute(
-            &[vec![0.0], vec![1.0], vec![10.0]],
-            Metric::Euclidean,
-        )
-        .unwrap();
+        let dm = DistanceMatrix::compute(&[vec![0.0], vec![1.0], vec![10.0]], Metric::Euclidean)
+            .unwrap();
         let pd = PersistenceDiagram::compute(&dm).unwrap();
         let mp = pd.most_persistent().unwrap();
         // Most persistent finite feature should be the merge of the close pair
@@ -548,7 +547,11 @@ mod tests {
         let pd1 = PersistenceDiagram::compute(&dm).unwrap();
         let pd2 = PersistenceDiagram::compute(&dm).unwrap();
         let dist = pd1.bottleneck_distance(&pd2).unwrap();
-        assert!(dist < 1e-10, "identical diagrams should have zero bottleneck distance, got {}", dist);
+        assert!(
+            dist < 1e-10,
+            "identical diagrams should have zero bottleneck distance, got {}",
+            dist
+        );
     }
 
     #[test]
