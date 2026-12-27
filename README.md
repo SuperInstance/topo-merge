@@ -10,7 +10,7 @@ Or in `Cargo.toml`:
 
 ```toml
 [dependencies]
-topo-merge = "0.2.0"
+topo-merge = "0.2.1"
 ```
 
 Docs: https://docs.rs/topo-merge · crates.io: https://crates.io/crates/topo-merge
@@ -299,6 +299,11 @@ let restored: MergeResult = serde_json::from_str(&json)?;
 # assert_eq!(restored.agent_count, 1);
 # Ok::<(), serde_json::Error>(())
 ```
+
+## Related crates
+
+- [witness-topology](https://crates.io/crates/witness-topology) — Nearest-k landmark complexes of point clouds and their Betti numbers
+- [difftop-rs](https://crates.io/crates/difftop-rs) — Differential topology in Rust — smooth manifolds, tangent bundles, differential forms, Stokes' theorem, degree theory
 
 ## License
 
