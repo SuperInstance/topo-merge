@@ -9,6 +9,7 @@ exclude = [".github/"]
 repository = "https://github.com/SuperInstance/topo-merge"
 documentation = "https://docs.rs/topo-merge"
 description = "Topological merging of agent belief states — persistent homology for multi-agent consensus"
+homepage = "https://crates.io/crates/topo-merge"
 keywords = ["topology", "persistent-homology", "multi-agent", "belief-merge", "tda"]
 categories = ["algorithms", "mathematics", "science"]
 

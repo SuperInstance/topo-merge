@@ -1,5 +1,20 @@
 # topo-merge
 
+## Install
+
+```sh
+cargo add topo-merge
+```
+
+Or in `Cargo.toml`:
+
+```toml
+[dependencies]
+topo-merge = "0.2.0"
+```
+
+Docs: https://docs.rs/topo-merge · crates.io: https://crates.io/crates/topo-merge
+
 **Topological merging of agent belief states using persistent homology.**
 
 When multiple autonomous agents observe the same system — sensors tracking a target, robots mapping a room, nodes reaching consensus — each forms its own "belief state": a point cloud encoding what it thinks reality looks like. The question is: *how do you merge them without picking favorites?*
